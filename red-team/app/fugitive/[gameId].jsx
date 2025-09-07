@@ -147,6 +147,51 @@ export default function GameScreen() {
         pollGameState();
     };
 
+    // Surrender handler: POST /players/{playerId}/surrender
+    const [surrenderLoading, setSurrenderLoading] = useState(false);
+
+    const handleSurrender = async () => {
+        if (gameData?.state !== "Fugitive") {
+            Alert.alert("Cannot surrender", "You may only surrender when it is the fugitive turn.");
+            return;
+        }
+
+        try {
+            setSurrenderLoading(true);
+
+            const response = await fetch(`http://trinity-developments.co.uk/players/${playerId}/surrender`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ gameID: parseInt(gameId) }),
+            });
+
+            if (response.status === 201) {
+                const respData = await response.json();
+
+                // Update game data from server then notify the user and navigate back
+                const gameRes = await fetch(`http://trinity-developments.co.uk/games/${gameId}`);
+                if (gameRes.ok) {
+                    const updated = await gameRes.json();
+                    setGameData(updated);
+                }
+
+                Alert.alert("Surrender Successful", respData.message || "You surrendered. Detectives win.", [
+                    { text: 'OK', onPress: () => { router.push('/'); } }
+                ]);
+            } else {
+                const err = await response.json().catch(() => null);
+                Alert.alert("Surrender Failed", err?.message || `Status ${response.status}`);
+            }
+
+        } catch (error) {
+            console.error('Error surrendering:', error);
+            Alert.alert("Error", "An error occurred while surrendering.");
+        } finally {
+            setSurrenderLoading(false);
+            pollGameState();
+        }
+    };
+
     return (
         <>
             {/* Hide header for this screen */}
@@ -189,6 +234,13 @@ export default function GameScreen() {
                             disabled={gameData?.state !== "Fugitive"}
                         >
                             <Text style={styles.submitButtonText}>Move</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                            style={[styles.submitButton, styles.surrenderButton]}
+                            onPress={handleSurrender}
+                            disabled={gameData?.state !== "Fugitive" || surrenderLoading}
+                        >
+                            <Text style={styles.submitButtonText}>{surrenderLoading ? 'Surrendering...' : 'Surrender'}</Text>
                         </TouchableOpacity>
                     </ScrollView>
                 </View>
@@ -425,6 +477,10 @@ const styles = StyleSheet.create({
         padding: 12,
         borderRadius: 10,
         marginTop: 10
+    },
+    surrenderButton: {
+        backgroundColor: '#FF4136',
+        marginTop: 8,
     },
     submitButtonText: {
         color: 'white',
